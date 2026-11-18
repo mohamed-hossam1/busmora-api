@@ -21,11 +21,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
         exception instanceof Error ? exception.name : typeof exception;
       // Keep stack frames for debugging, excluding messages and request data.
       const stack =
-        exception instanceof Error
+        exception instanceof Error && exception.stack
           ? exception.stack
-              ?.split('\n')
+              .split('\n')
               .filter((line) => line.trimStart().startsWith('at '))
-              .join('\n')
+              .join('\n') || undefined
           : undefined;
 
       this.logger.error(
