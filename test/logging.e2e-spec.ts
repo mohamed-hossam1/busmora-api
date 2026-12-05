@@ -8,17 +8,9 @@ import {
 } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { jest } from '@jest/globals';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
 import { configureHttp } from '../src/platform/http/configure-http.js';
 import { REQUEST_ID_HEADER } from '../src/platform/http/request-id.middleware.js';
 import { createConsoleLogger } from '../src/platform/logging/logger.config.js';
@@ -26,13 +18,13 @@ import { createConsoleLogger } from '../src/platform/logging/logger.config.js';
 @Controller('logging-test')
 class LoggingTestController {
   @Get('success')
-  success() {
+  success(): { ok: boolean } {
     return { ok: true };
   }
 
   @Get('created')
   @HttpCode(HttpStatus.CREATED)
-  created() {
+  created(): { id: string } {
     return { id: 'created-1' };
   }
 
@@ -95,7 +87,7 @@ describe('Logging Architecture (e2e)', () => {
   beforeEach(() => {
     capturedStdout = [];
     capturedStderr = [];
-    vi.clearAllMocks();
+    jest.clearAllMocks();
   });
 
   afterAll(async () => {
@@ -105,10 +97,10 @@ describe('Logging Architecture (e2e)', () => {
   });
 
   it('does not log successful HTTP requests (no automatic HTTP logging)', async () => {
-    const loggerLogSpy = vi.spyOn(consoleLogger, 'log');
-    const loggerDebugSpy = vi.spyOn(consoleLogger, 'debug');
-    const loggerWarnSpy = vi.spyOn(consoleLogger, 'warn');
-    const loggerErrorSpy = vi.spyOn(consoleLogger, 'error');
+    const loggerLogSpy = jest.spyOn(consoleLogger, 'log');
+    const loggerDebugSpy = jest.spyOn(consoleLogger, 'debug');
+    const loggerWarnSpy = jest.spyOn(consoleLogger, 'warn');
+    const loggerErrorSpy = jest.spyOn(consoleLogger, 'error');
 
     const res = await request(app.getHttpServer())
       .get('/v1/logging-test/success')
@@ -126,7 +118,7 @@ describe('Logging Architecture (e2e)', () => {
   });
 
   it('does not log expected 4xx HTTP errors', async () => {
-    const loggerErrorSpy = vi.spyOn(consoleLogger, 'error');
+    const loggerErrorSpy = jest.spyOn(consoleLogger, 'error');
 
     const res400 = await request(app.getHttpServer())
       .get('/v1/logging-test/expected-400')
@@ -159,7 +151,7 @@ describe('Logging Architecture (e2e)', () => {
   });
 
   it('logs unexpected 5xx errors exactly once with correlation ID in JSON format', async () => {
-    const loggerErrorSpy = vi.spyOn(consoleLogger, 'error');
+    const loggerErrorSpy = jest.spyOn(consoleLogger, 'error');
 
     const res = await request(app.getHttpServer())
       .get('/v1/logging-test/unexpected-500?token=superSecretQueryToken')
@@ -216,13 +208,14 @@ describe('Logging Architecture (e2e)', () => {
 
     // Stack contains frames only
     expect(parsed.stack).toBeDefined();
-    for (const line of parsed.stack!.split('\n')) {
+    const stackLines = (parsed.stack ?? '').split('\n');
+    for (const line of stackLines) {
       expect(line.trimStart().startsWith('at ')).toBe(true);
     }
   });
 
   it('handles and logs unexpected non-Error throws safely once', async () => {
-    const loggerErrorSpy = vi.spyOn(consoleLogger, 'error');
+    const loggerErrorSpy = jest.spyOn(consoleLogger, 'error');
 
     const res = await request(app.getHttpServer())
       .get('/v1/logging-test/unexpected-non-error')

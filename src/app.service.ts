@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { ApiProperty } from '@nestjs/swagger';
 
-export interface AppResponse {
+export class AppResponse {
+  @ApiProperty({
+    description: 'Welcome message returned by the API root endpoint.',
+    example: 'Hello World!',
+  })
   readonly message: string;
 }
 

@@ -11,6 +11,7 @@ import {
   Req,
 } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
+import { jest } from '@jest/globals';
 import { Test } from '@nestjs/testing';
 import { Type } from 'class-transformer';
 import {
@@ -20,8 +21,10 @@ import {
   IsString,
   ValidateNested,
 } from 'class-validator';
+import { ConfigModule } from '@nestjs/config';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { CONFIG_KEYS } from '../src/platform/config/config.keys.js';
 import { configureHttp } from '../src/platform/http/configure-http.js';
 import { REQUEST_ID_HEADER } from '../src/platform/http/request-id.middleware.js';
 import type { RequestWithRequestId } from '../src/platform/http/request-id.middleware.js';
@@ -61,19 +64,19 @@ class CreateExampleDto {
 @Controller('contract')
 class ContractTestController {
   @Post('examples')
-  create(@Body() dto: CreateExampleDto) {
+  create(@Body() dto: CreateExampleDto): { id: string; name: string } {
     return { id: 'example-1', name: dto.name };
   }
 
   @Get('created')
   @HttpCode(HttpStatus.CREATED)
-  created() {
+  created(): { id: string; name: string } {
     return { id: 'example-1', name: 'Example' };
   }
 
   @Get('accepted')
   @HttpCode(HttpStatus.ACCEPTED)
-  accepted() {
+  accepted(): { taskId: string; status: string } {
     return { taskId: 'task-1', status: 'requested' };
   }
 
@@ -82,7 +85,9 @@ class ContractTestController {
   noContent(): void {}
 
   @Get('context')
-  async context(@Req() request: RequestWithRequestId) {
+  async context(
+    @Req() request: RequestWithRequestId,
+  ): Promise<{ requestId: string }> {
     await Promise.resolve();
     return { requestId: request.requestId };
   }
@@ -132,14 +137,24 @@ const HTTP_ERROR_CASES = [
 
 describe('API foundations (e2e)', () => {
   let app: INestApplication<App>;
-  let loggerErrorSpy: ReturnType<typeof vi.spyOn>;
+  let loggerErrorSpy: ReturnType<typeof jest.spyOn>;
 
   beforeAll(async () => {
-    loggerErrorSpy = vi
+    loggerErrorSpy = jest
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
 
     const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          validate: () => ({
+            [CONFIG_KEYS.APP.NODE_ENV]: 'test',
+            [CONFIG_KEYS.APP.PORT]: 3000,
+            [CONFIG_KEYS.FRONTEND_ORIGIN]: 'http://localhost:3000',
+          }),
+        }),
+      ],
       controllers: [ContractTestController],
     }).compile();
 
@@ -359,5 +374,83 @@ describe('API foundations (e2e)', () => {
     await request(app.getHttpServer())
       .get('/v1/v1/contract/created')
       .expect(404);
+  });
+
+  describe('CORS and HTTP Security', () => {
+    it('sets correct CORS response headers for allowed origin', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/contract/created')
+        .set('Origin', 'http://localhost:3000')
+        .expect(201);
+
+      expect(response.headers['access-control-allow-origin']).toBe(
+        'http://localhost:3000',
+      );
+      expect(response.headers['access-control-allow-credentials']).toBe('true');
+      expect(
+        response.headers['access-control-expose-headers']?.toLowerCase(),
+      ).toContain(REQUEST_ID_HEADER.toLowerCase());
+    });
+
+    it('does not set permissive Access-Control-Allow-Origin for disallowed origins', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/contract/created')
+        .set('Origin', 'https://malicious.evil.com')
+        .expect(201);
+
+      expect(response.headers['access-control-allow-origin']).not.toBe('*');
+      expect(response.headers['access-control-allow-origin']).not.toBe(
+        'https://malicious.evil.com',
+      );
+      expect(response.headers['access-control-allow-origin']).toBe(
+        'http://localhost:3000',
+      );
+    });
+
+    it('does not reject requests solely because they have no Origin header', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/contract/created')
+        .expect(201);
+
+      expect(response.body).toEqual({
+        id: 'example-1',
+        name: 'Example',
+      });
+      expect(response.status).toBe(201);
+    });
+
+    it('handles CORS preflight OPTIONS requests successfully', async () => {
+      const response = await request(app.getHttpServer())
+        .options('/v1/contract/examples')
+        .set('Origin', 'http://localhost:3000')
+        .set('Access-Control-Request-Method', 'POST')
+        .set('Access-Control-Request-Headers', 'Content-Type')
+        .expect(204);
+
+      expect(response.headers['access-control-allow-origin']).toBe(
+        'http://localhost:3000',
+      );
+      expect(response.headers['access-control-allow-credentials']).toBe('true');
+      expect(response.headers['access-control-allow-methods']).toBeDefined();
+    });
+
+    it('sets default security headers on HTTP responses and removes X-Powered-By', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/contract/created')
+        .expect(201);
+
+      expect(response.headers['x-content-type-options']).toBe('nosniff');
+      expect(response.headers['x-frame-options']).toBe('SAMEORIGIN');
+      expect(response.headers['content-security-policy']).toBeDefined();
+      expect(response.headers['referrer-policy']).toBe('no-referrer');
+      expect(response.headers['cross-origin-opener-policy']).toBe(
+        'same-origin',
+      );
+      expect(response.headers['cross-origin-resource-policy']).toBe(
+        'same-origin',
+      );
+      expect(response.headers['origin-agent-cluster']).toBe('?1');
+      expect(response.headers['x-powered-by']).toBeUndefined();
+    });
   });
 });

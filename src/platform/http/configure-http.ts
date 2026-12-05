@@ -1,9 +1,11 @@
-import { VersioningType } from '@nestjs/common';
-import type { INestApplication } from '@nestjs/common';
+import { VersioningType, type INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CONFIG_KEYS } from '../config/config.keys.js';
 import { ApiExceptionFilter } from '../errors/api-exception.filter.js';
-import { REQUEST_ID_HEADER, requestIdMiddleware } from './request-id.middleware.js';
+import {
+  REQUEST_ID_HEADER,
+  requestIdMiddleware,
+} from './request-id.middleware.js';
 import { createValidationPipe } from './validation.pipe.js';
 
 export interface ConfigureHttpOptions {
@@ -25,10 +27,9 @@ export function configureHttp(
   if (!frontendOrigin) {
     try {
       const configService = app.get(ConfigService, { strict: false });
-      frontendOrigin =
-        configService?.get(CONFIG_KEYS.FRONTEND_ORIGIN)
+      frontendOrigin = configService?.get(CONFIG_KEYS.FRONTEND_ORIGIN);
     } catch {
-      // ConfigService is not available in isolated test fixtures
+      frontendOrigin = undefined;
     }
   }
 

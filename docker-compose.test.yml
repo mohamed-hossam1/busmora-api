@@ -1,0 +1,21 @@
+services:
+  postgres-test:
+    image: postgres:17
+    container_name: busmora-postgres-test
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: busmora_test
+      POSTGRES_PASSWORD: busmora_test_password
+      POSTGRES_DB: busmora_test
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - postgres-test-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U busmora_test -d busmora_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-test-data:

@@ -1,15 +1,7 @@
-import type { ApiErrorCode, ApiErrorMessageKey } from './api-errors.js';
+import type {
+  ApiErrorResponseDto,
+  ApiFieldErrorDto,
+} from './api-error-response.dto.js';
 
-export interface ApiErrorResponse {
-  readonly error: {
-    readonly code: ApiErrorCode;
-    readonly messageKey: ApiErrorMessageKey;
-    readonly details: Record<string, unknown>;
-    readonly correlationId: string;
-  };
-}
-
-export interface ApiFieldError {
-  readonly path: string;
-  readonly code: string;
-}
+export type ApiErrorResponse = ApiErrorResponseDto;
+export type ApiFieldError = ApiFieldErrorDto;

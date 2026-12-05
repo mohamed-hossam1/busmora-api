@@ -1,134 +1,139 @@
-import { plainToInstance } from 'class-transformer';
-import {
-  IsDefined,
-  IsIn,
-  IsInt,
-  Max,
-  Min,
-  Validate,
-  ValidationArguments,
-  ValidatorConstraint,
-  ValidatorConstraintInterface,
-  validateSync,
-} from 'class-validator';
 import { CONFIG_KEYS } from './config.keys.js';
+import { parsePostgresUrl } from './postgres-url.js';
 
 export const ENVIRONMENTS = ['development', 'test', 'production'] as const;
 export type Environment = (typeof ENVIRONMENTS)[number];
 
-@ValidatorConstraint({ name: 'isFrontendOrigin', async: false })
-export class IsFrontendOriginConstraint implements ValidatorConstraintInterface {
-  private message =
-    'must be a valid HTTP or HTTPS origin without paths, query parameters, or credentials';
-
-  validate(value: unknown, args?: ValidationArguments): boolean {
-    if (typeof value !== 'string') {
-      this.message = 'must be a string';
-      return false;
-    }
-
-    if (value.trim() === '') {
-      this.message = 'is required';
-      return false;
-    }
-
-    if (value.includes('*')) {
-      this.message = 'must not contain wildcards';
-      return false;
-    }
-
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(value);
-    } catch {
-      this.message = 'must be a valid URL';
-      return false;
-    }
-
-    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-      this.message = 'must use http or https protocol';
-      return false;
-    }
-
-    if (parsedUrl.origin !== value) {
-      this.message =
-        'must be an origin without paths, query parameters, or credentials';
-      return false;
-    }
-
-    const object = args?.object as Partial<EnvVariables> | undefined;
-    const isProduction = object?.NODE_ENV === 'production';
-    if (isProduction && parsedUrl.protocol !== 'https:') {
-      this.message = 'must use HTTPS in production';
-      return false;
-    }
-
-    return true;
-  }
-
-  defaultMessage(): string {
-    return this.message;
-  }
+export class EnvVariables {
+  NODE_ENV: Environment;
+  PORT: number;
+  FRONTEND_ORIGIN: string;
+  DATABASE_URL?: string;
+  TEST_DATABASE_URL?: string;
 }
 
-export class EnvVariables {
-  @IsIn(ENVIRONMENTS, {
-    message: 'must be development, test, or production',
-  })
-  NODE_ENV: Environment;
+function isMissing(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    (typeof value === 'string' && value.trim() === '')
+  );
+}
 
-  @IsInt({ message: 'must be an integer' })
-  @Min(1, { message: 'must be at least 1' })
-  @Max(65535, { message: 'must be at most 65535' })
-  PORT: number;
+function parsePort(value: unknown): number | undefined {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
+    return Number.parseInt(value.trim(), 10);
+  }
+  return undefined;
+}
 
-  @IsDefined({ message: 'is required' })
-  @Validate(IsFrontendOriginConstraint)
-  FRONTEND_ORIGIN: string;
+function frontendOriginError(
+  value: unknown,
+  isProduction: boolean,
+): string | undefined {
+  if (isMissing(value)) return 'is required';
+  if (typeof value !== 'string') return 'must be a string';
+  if (value.includes('*')) return 'must not contain wildcards';
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return 'must be a valid URL';
+  }
+
+  if (!['http:', 'https:'].includes(url.protocol)) {
+    return 'must use http or https protocol';
+  }
+  if (url.origin !== value) {
+    return 'must be an origin without paths, query parameters, or credentials';
+  }
+  if (isProduction && url.protocol !== 'https:') {
+    return 'must use HTTPS in production';
+  }
+  return undefined;
+}
+
+function postgresUrlError(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || value.trim() === '') return 'is required';
+
+  const result = parsePostgresUrl(value);
+  if (result.ok) return undefined;
+
+  switch (result.reason) {
+    case 'invalid':
+      return 'must be a valid PostgreSQL connection URL';
+    case 'protocol':
+      return 'must use a PostgreSQL connection string (postgres:// or postgresql://)';
+    case 'database':
+      return 'must include a database name';
+  }
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvVariables {
-  const nodeEnv = config[CONFIG_KEYS.APP.NODE_ENV];
-  const rawPort = config[CONFIG_KEYS.APP.PORT];
-  const isMissingPort =
-    rawPort === undefined ||
-    (typeof rawPort === 'string' && rawPort.trim() === '');
+  const nodeEnv = config[CONFIG_KEYS.APP.NODE_ENV] as Environment;
+  const isProduction = nodeEnv === 'production';
+  const reasons: string[] = [];
+  const addError = (key: string, message: string | undefined): void => {
+    if (message) reasons.push(`${key}: ${message}`);
+  };
 
-  let resolvedPort: unknown = rawPort;
-  if (typeof rawPort === 'string' && /^\d+$/.test(rawPort.trim())) {
-    resolvedPort = Number.parseInt(rawPort.trim(), 10);
-  } else if (isMissingPort) {
-    resolvedPort = undefined;
+  if (!ENVIRONMENTS.includes(nodeEnv)) {
+    addError(CONFIG_KEYS.APP.NODE_ENV, 'must be development, test, or production');
   }
 
-  const rawOrigin = config[CONFIG_KEYS.FRONTEND_ORIGIN];
-  const isMissingOrigin =
-    rawOrigin === undefined ||
-    (typeof rawOrigin === 'string' && rawOrigin.trim() === '');
-  const resolvedOrigin = isMissingOrigin ? undefined : rawOrigin;
+  const port = parsePort(config[CONFIG_KEYS.APP.PORT]);
+  if (port === undefined) addError(CONFIG_KEYS.APP.PORT, 'must be an integer');
+  else if (port < 1) addError(CONFIG_KEYS.APP.PORT, 'must be at least 1');
+  else if (port > 65535) addError(CONFIG_KEYS.APP.PORT, 'must be at most 65535');
 
-  const instance = plainToInstance(
-    EnvVariables,
-    {
-      ...config,
-      [CONFIG_KEYS.APP.NODE_ENV]: nodeEnv,
-      [CONFIG_KEYS.APP.PORT]: resolvedPort,
-      [CONFIG_KEYS.FRONTEND_ORIGIN]: resolvedOrigin,
-    },
-    { enableImplicitConversion: false },
+  addError(
+    CONFIG_KEYS.FRONTEND_ORIGIN,
+    frontendOriginError(config[CONFIG_KEYS.FRONTEND_ORIGIN], isProduction),
   );
 
-  const errors = validateSync(instance, {
-    validationError: { target: false, value: false },
-  });
+  const databaseUrl = isMissing(config[CONFIG_KEYS.DATABASE.URL])
+    ? undefined
+    : config[CONFIG_KEYS.DATABASE.URL];
+  const testDatabaseUrl = isMissing(config[CONFIG_KEYS.DATABASE.TEST_URL])
+    ? undefined
+    : config[CONFIG_KEYS.DATABASE.TEST_URL];
 
-  if (errors.length > 0) {
-    const reasons = errors.map(
-      ({ property, constraints }) =>
-        `${property}: ${Object.values(constraints ?? {}).join(', ')}`,
+  addError(CONFIG_KEYS.DATABASE.URL, postgresUrlError(databaseUrl));
+  addError(CONFIG_KEYS.DATABASE.TEST_URL, postgresUrlError(testDatabaseUrl));
+
+  if (nodeEnv === 'test') {
+    if (testDatabaseUrl === undefined) {
+      addError(CONFIG_KEYS.DATABASE.TEST_URL, 'is required in the test environment');
+    }
+    if (
+      databaseUrl !== undefined &&
+      testDatabaseUrl !== undefined &&
+      databaseUrl === testDatabaseUrl
+    ) {
+      addError(
+        CONFIG_KEYS.DATABASE.TEST_URL,
+        `must be different from ${CONFIG_KEYS.DATABASE.URL} in the test environment`,
+      );
+    }
+  } else if (databaseUrl === undefined) {
+    addError(
+      CONFIG_KEYS.DATABASE.URL,
+      `is required in the ${String(nodeEnv)} environment`,
     );
+  }
+
+  if (reasons.length > 0) {
     throw new Error(`Invalid configuration: ${reasons.join('; ')}`);
   }
 
-  return instance;
+  return Object.assign(new EnvVariables(), config, {
+    [CONFIG_KEYS.APP.NODE_ENV]: nodeEnv,
+    [CONFIG_KEYS.APP.PORT]: port,
+    [CONFIG_KEYS.FRONTEND_ORIGIN]: config[CONFIG_KEYS.FRONTEND_ORIGIN],
+    [CONFIG_KEYS.DATABASE.URL]: databaseUrl,
+    [CONFIG_KEYS.DATABASE.TEST_URL]: testDatabaseUrl,
+  });
 }

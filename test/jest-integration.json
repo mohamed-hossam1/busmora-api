@@ -1,0 +1,15 @@
+{
+  "preset": "ts-jest/presets/default-esm",
+  "testEnvironment": "node",
+  "rootDir": "..",
+  "roots": ["<rootDir>/test/integration"],
+  "testRegex": "\\.int-spec\\.ts$",
+  "moduleNameMapper": {
+    "^(\\.{1,2}/.*)\\.js$": "$1"
+  },
+  "transform": {
+    "^.+\\.tsx?$": ["ts-jest", { "useESM": true }]
+  },
+  "maxWorkers": 1,
+  "testTimeout": 30000
+}

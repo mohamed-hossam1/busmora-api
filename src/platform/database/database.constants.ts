@@ -1,0 +1,2 @@
+export const DATABASE_POOL = 'DATABASE_POOL';
+export const DRIZZLE_CLIENT = 'DRIZZLE_CLIENT';
