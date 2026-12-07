@@ -26,6 +26,8 @@ function baseConfig(env: Environment): Record<string, unknown> {
     [CONFIG_KEYS.APP.PORT]: 4000,
     [CONFIG_KEYS.FRONTEND_ORIGIN]:
       env === 'production' ? 'https://busmora.com' : VALID_ORIGIN,
+    [CONFIG_KEYS.TEMPORAL.ADDRESS]: '127.0.0.1:7233',
+    [CONFIG_KEYS.TEMPORAL.NAMESPACE]: 'default',
     ...databaseConfig(env),
   };
 }
@@ -200,6 +202,26 @@ describe('validateEnv', () => {
         [CONFIG_KEYS.APP.PORT]: '65535',
       });
       expect(max.PORT).toBe(65535);
+    });
+  });
+
+  describe('Temporal worker configuration', () => {
+    it('requires Temporal address and namespace in production', () => {
+      const config = baseConfig('production');
+      delete config[CONFIG_KEYS.TEMPORAL.ADDRESS];
+      delete config[CONFIG_KEYS.TEMPORAL.NAMESPACE];
+
+      expect(() => validateEnv(config)).toThrow(/TEMPORAL_ADDRESS: is required/);
+      expect(() => validateEnv(config)).toThrow(/TEMPORAL_NAMESPACE: is required/);
+    });
+
+    it('rejects a Temporal address without a port', () => {
+      expect(() =>
+        validateEnv({
+          ...baseConfig('development'),
+          [CONFIG_KEYS.TEMPORAL.ADDRESS]: 'temporal.example.com',
+        }),
+      ).toThrow(/TEMPORAL_ADDRESS: must be a host and port/);
     });
   });
 

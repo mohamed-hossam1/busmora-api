@@ -8,6 +8,8 @@ export class EnvVariables {
   NODE_ENV: Environment;
   PORT: number;
   FRONTEND_ORIGIN: string;
+  TEMPORAL_ADDRESS: string;
+  TEMPORAL_NAMESPACE: string;
   DATABASE_URL?: string;
   TEST_DATABASE_URL?: string;
 }
@@ -72,6 +74,29 @@ function postgresUrlError(value: unknown): string | undefined {
   }
 }
 
+function temporalAddressError(value: unknown): string | undefined {
+  if (isMissing(value)) return 'is required';
+  if (typeof value !== 'string') return 'must be a string';
+
+  try {
+    const address = new URL(`grpc://${value}`);
+    if (
+      !address.hostname ||
+      !address.port ||
+      (address.pathname !== '' && address.pathname !== '/')
+    ) {
+      return 'must be a host and port (for example 127.0.0.1:7233)';
+    }
+  } catch {
+    return 'must be a valid host and port (for example 127.0.0.1:7233)';
+  }
+}
+
+function requiredStringError(value: unknown): string | undefined {
+  if (isMissing(value)) return 'is required';
+  if (typeof value !== 'string') return 'must be a string';
+}
+
 export function validateEnv(config: Record<string, unknown>): EnvVariables {
   const nodeEnv = config[CONFIG_KEYS.APP.NODE_ENV] as Environment;
   const isProduction = nodeEnv === 'production';
@@ -88,6 +113,13 @@ export function validateEnv(config: Record<string, unknown>): EnvVariables {
   if (port === undefined) addError(CONFIG_KEYS.APP.PORT, 'must be an integer');
   else if (port < 1) addError(CONFIG_KEYS.APP.PORT, 'must be at least 1');
   else if (port > 65535) addError(CONFIG_KEYS.APP.PORT, 'must be at most 65535');
+
+  const temporalAddress =
+    config[CONFIG_KEYS.TEMPORAL.ADDRESS] ?? (isProduction ? undefined : '127.0.0.1:7233');
+  const temporalNamespace =
+    config[CONFIG_KEYS.TEMPORAL.NAMESPACE] ?? (isProduction ? undefined : 'default');
+  addError(CONFIG_KEYS.TEMPORAL.ADDRESS, temporalAddressError(temporalAddress));
+  addError(CONFIG_KEYS.TEMPORAL.NAMESPACE, requiredStringError(temporalNamespace));
 
   addError(
     CONFIG_KEYS.FRONTEND_ORIGIN,
@@ -133,6 +165,8 @@ export function validateEnv(config: Record<string, unknown>): EnvVariables {
     [CONFIG_KEYS.APP.NODE_ENV]: nodeEnv,
     [CONFIG_KEYS.APP.PORT]: port,
     [CONFIG_KEYS.FRONTEND_ORIGIN]: config[CONFIG_KEYS.FRONTEND_ORIGIN],
+    [CONFIG_KEYS.TEMPORAL.ADDRESS]: temporalAddress,
+    [CONFIG_KEYS.TEMPORAL.NAMESPACE]: temporalNamespace,
     [CONFIG_KEYS.DATABASE.URL]: databaseUrl,
     [CONFIG_KEYS.DATABASE.TEST_URL]: testDatabaseUrl,
   });
