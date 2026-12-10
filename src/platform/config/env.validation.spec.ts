@@ -26,8 +26,7 @@ function baseConfig(env: Environment): Record<string, unknown> {
     [CONFIG_KEYS.APP.PORT]: 4000,
     [CONFIG_KEYS.FRONTEND_ORIGIN]:
       env === 'production' ? 'https://busmora.com' : VALID_ORIGIN,
-    [CONFIG_KEYS.TEMPORAL.ADDRESS]: '127.0.0.1:7233',
-    [CONFIG_KEYS.TEMPORAL.NAMESPACE]: 'default',
+    [CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL]: VALID_DATABASE_URL,
     ...databaseConfig(env),
   };
 }
@@ -205,23 +204,21 @@ describe('validateEnv', () => {
     });
   });
 
-  describe('Temporal worker configuration', () => {
-    it('requires Temporal address and namespace in production', () => {
+  describe('DBOS worker configuration', () => {
+    it('requires a PostgreSQL system database URL', () => {
       const config = baseConfig('production');
-      delete config[CONFIG_KEYS.TEMPORAL.ADDRESS];
-      delete config[CONFIG_KEYS.TEMPORAL.NAMESPACE];
+      delete config[CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL];
 
-      expect(() => validateEnv(config)).toThrow(/TEMPORAL_ADDRESS: is required/);
-      expect(() => validateEnv(config)).toThrow(/TEMPORAL_NAMESPACE: is required/);
+      expect(() => validateEnv(config)).toThrow(/DBOS_SYSTEM_DATABASE_URL: is required/);
     });
 
-    it('rejects a Temporal address without a port', () => {
+    it('rejects a non-PostgreSQL system database URL', () => {
       expect(() =>
         validateEnv({
           ...baseConfig('development'),
-          [CONFIG_KEYS.TEMPORAL.ADDRESS]: 'temporal.example.com',
+          [CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL]: 'sqlite:///dbos.sqlite',
         }),
-      ).toThrow(/TEMPORAL_ADDRESS: must be a host and port/);
+      ).toThrow(/DBOS_SYSTEM_DATABASE_URL: must use a PostgreSQL connection string/);
     });
   });
 
