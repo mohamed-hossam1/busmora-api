@@ -209,7 +209,9 @@ describe('validateEnv', () => {
       const config = baseConfig('production');
       delete config[CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL];
 
-      expect(() => validateEnv(config)).toThrow(/DBOS_SYSTEM_DATABASE_URL: is required/);
+      expect(() => validateEnv(config)).toThrow(
+        /DBOS_SYSTEM_DATABASE_URL: is required/,
+      );
     });
 
     it('rejects a non-PostgreSQL system database URL', () => {
@@ -218,7 +220,9 @@ describe('validateEnv', () => {
           ...baseConfig('development'),
           [CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL]: 'sqlite:///dbos.sqlite',
         }),
-      ).toThrow(/DBOS_SYSTEM_DATABASE_URL: must use a PostgreSQL connection string/);
+      ).toThrow(
+        /DBOS_SYSTEM_DATABASE_URL: must use a PostgreSQL connection string/,
+      );
     });
   });
 
@@ -527,6 +531,7 @@ describe('validateEnv', () => {
       process.env[CONFIG_KEYS.APP.NODE_ENV] = 'development';
       process.env[CONFIG_KEYS.APP.PORT] = '4000';
       process.env[CONFIG_KEYS.FRONTEND_ORIGIN] = VALID_ORIGIN;
+      process.env[CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL] = VALID_DATABASE_URL;
       process.env[CONFIG_KEYS.DATABASE.URL] = VALID_DATABASE_URL;
 
       const moduleRef = await Test.createTestingModule({
@@ -550,6 +555,10 @@ describe('validateEnv', () => {
       const origin = configService.getOrThrow(CONFIG_KEYS.FRONTEND_ORIGIN, {
         infer: true,
       });
+      const dbosSystemDatabaseUrl = configService.getOrThrow(
+        CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL,
+        { infer: true },
+      );
       const databaseUrl = configService.getOrThrow(CONFIG_KEYS.DATABASE.URL, {
         infer: true,
       });
@@ -558,6 +567,7 @@ describe('validateEnv', () => {
       expect(typeof port).toBe('number');
       expect(nodeEnv).toBe('development');
       expect(origin).toBe(VALID_ORIGIN);
+      expect(dbosSystemDatabaseUrl).toBe(VALID_DATABASE_URL);
       expect(databaseUrl).toBe(VALID_DATABASE_URL);
     });
   });
