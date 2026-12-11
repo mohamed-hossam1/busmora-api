@@ -23,18 +23,25 @@ npm run start:dev
 
 `npm run pg:init` creates `.env` only when needed, fills missing local settings
 without replacing existing values, starts the development and test PostgreSQL
-containers, checks the development `DATABASE_URL` with `SELECT 1`, applies any
-Drizzle migrations present, and runs the database integration suite against the
-separate test database. It refuses non-local database URLs.
+containers, ensures the dedicated `busmora_dbos` database exists on the
+development container, checks both `DATABASE_URL` and
+`DBOS_SYSTEM_DATABASE_URL` with `SELECT 1`, applies any Drizzle migrations
+present, and runs the database integration suite against the separate test
+database. It refuses non-local database URLs.
 
-In another terminal, start the AI local stack first so its PostgreSQL service
-provides the shared DBOS system database, then start the API workflow app:
+In another terminal, start the API workflow app:
 
 ```bash
 cd ../busmora-api
 npm run build
 npm run start:workflows
 ```
+
+When running `busmora-ai` alongside `busmora-api`, point
+`BUSMORA_AI_DBOS__SYSTEM_DATABASE_URL` in `busmora-ai/.env` to the same
+dedicated DBOS database (`postgresql://busmora:busmora_dev_password@127.0.0.1:5434/busmora_dbos`)
+so both deployables share one local DBOS system database on the single
+development PostgreSQL container.
 
 The development database binds to `127.0.0.1:5434`; its Compose credentials are
 local-only. The separate test database binds to `127.0.0.1:5435`. `.env` is

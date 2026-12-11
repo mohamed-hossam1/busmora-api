@@ -2,11 +2,13 @@ import { appendFileSync, copyFileSync, existsSync, readFileSync, readdirSync } f
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { Pool } from 'pg';
 
 const envPath = '.env';
 const examplePath = '.env.example';
 const requiredUrls = [
   ['DATABASE_URL', 5434],
+  ['DBOS_SYSTEM_DATABASE_URL', 5434],
   ['TEST_DATABASE_URL', 5435],
 ];
 
@@ -58,6 +60,29 @@ export function assertLocalDatabaseUrl(key, value, expectedPort) {
   }
 }
 
+export function extractDatabaseName(key, value) {
+  const url = new URL(value);
+  const dbName = url.pathname.replace(/^\/+/, '');
+  if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(dbName)) {
+    throw new Error(`${key} database name must be a valid PostgreSQL identifier.`);
+  }
+  return dbName;
+}
+
+export async function ensureDatabaseExists(adminConnectionString, targetKey, targetDatabaseUrl) {
+  const dbName = extractDatabaseName(targetKey, targetDatabaseUrl);
+  const pool = new Pool({ connectionString: adminConnectionString, connectionTimeoutMillis: 5000 });
+  try {
+    const result = await pool.query('SELECT 1 FROM pg_database WHERE datname = $1', [dbName]);
+    if (result.rowCount === 0) {
+      await pool.query(`CREATE DATABASE "${dbName}"`);
+      process.stdout.write(`Created database ${dbName}.\n`);
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
 function run(command, args, env = process.env) {
   const result = spawnSync(command, args, { stdio: 'inherit', env });
   if (result.error) throw result.error;
@@ -81,6 +106,11 @@ export async function main() {
 
   run('docker', ['compose', 'up', '-d', '--wait', 'postgres']);
   run('docker', ['compose', '-f', 'docker-compose.test.yml', 'up', '-d', '--wait', 'postgres-test']);
+  await ensureDatabaseExists(
+    process.env.DATABASE_URL,
+    'DBOS_SYSTEM_DATABASE_URL',
+    process.env.DBOS_SYSTEM_DATABASE_URL,
+  );
   run(process.execPath, ['scripts/pg-check.mjs']);
 
   if (await hasMigrationFiles()) {

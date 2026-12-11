@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { assertLocalDatabaseUrl, ensureEnvironmentFile } from './pg-init.mjs';
+import { assertLocalDatabaseUrl, ensureEnvironmentFile, extractDatabaseName } from './pg-init.mjs';
 
 test('creates a missing env file from the example', () => {
   const directory = mkdtempSync(join(tmpdir(), 'busmora-pg-init-'));
@@ -43,5 +43,16 @@ test('refuses database URLs outside the local Compose ports', () => {
   assert.throws(
     () => assertLocalDatabaseUrl('DATABASE_URL', 'postgresql://db.example/dev', 5434),
     /must point to localhost/,
+  );
+});
+
+test('extracts a valid PostgreSQL database name and rejects unsafe identifiers', () => {
+  assert.equal(
+    extractDatabaseName('DBOS_SYSTEM_DATABASE_URL', 'postgresql://localhost:5434/busmora_dbos'),
+    'busmora_dbos',
+  );
+  assert.throws(
+    () => extractDatabaseName('DBOS_SYSTEM_DATABASE_URL', 'postgresql://localhost:5434/bad-name;DROP'),
+    /valid PostgreSQL identifier/,
   );
 });
