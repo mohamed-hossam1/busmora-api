@@ -8,6 +8,7 @@ export class EnvVariables {
   NODE_ENV: Environment;
   PORT: number;
   FRONTEND_ORIGIN: string;
+  DBOS_SYSTEM_DATABASE_URL: string;
   DATABASE_URL?: string;
   TEST_DATABASE_URL?: string;
 }
@@ -72,6 +73,11 @@ function postgresUrlError(value: unknown): string | undefined {
   }
 }
 
+function requiredStringError(value: unknown): string | undefined {
+  if (isMissing(value)) return 'is required';
+  if (typeof value !== 'string') return 'must be a string';
+}
+
 export function validateEnv(config: Record<string, unknown>): EnvVariables {
   const nodeEnv = config[CONFIG_KEYS.APP.NODE_ENV] as Environment;
   const isProduction = nodeEnv === 'production';
@@ -88,6 +94,14 @@ export function validateEnv(config: Record<string, unknown>): EnvVariables {
   if (port === undefined) addError(CONFIG_KEYS.APP.PORT, 'must be an integer');
   else if (port < 1) addError(CONFIG_KEYS.APP.PORT, 'must be at least 1');
   else if (port > 65535) addError(CONFIG_KEYS.APP.PORT, 'must be at most 65535');
+
+  const dbosSystemDatabaseUrl = isMissing(config[CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL])
+    ? undefined
+    : config[CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL];
+  addError(
+    CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL,
+    requiredStringError(dbosSystemDatabaseUrl) ?? postgresUrlError(dbosSystemDatabaseUrl),
+  );
 
   addError(
     CONFIG_KEYS.FRONTEND_ORIGIN,
@@ -133,6 +147,7 @@ export function validateEnv(config: Record<string, unknown>): EnvVariables {
     [CONFIG_KEYS.APP.NODE_ENV]: nodeEnv,
     [CONFIG_KEYS.APP.PORT]: port,
     [CONFIG_KEYS.FRONTEND_ORIGIN]: config[CONFIG_KEYS.FRONTEND_ORIGIN],
+    [CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL]: dbosSystemDatabaseUrl,
     [CONFIG_KEYS.DATABASE.URL]: databaseUrl,
     [CONFIG_KEYS.DATABASE.TEST_URL]: testDatabaseUrl,
   });
