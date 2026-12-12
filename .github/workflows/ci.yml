@@ -37,6 +37,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
@@ -50,3 +51,16 @@ jobs:
       - run: npm run test -- --runInBand
       - run: npm run test:e2e -- --runInBand
       - run: npm run build
+      - name: Install pinned oasdiff
+        run: |
+          curl -fsSLo /tmp/oasdiff.tar.gz https://github.com/oasdiff/oasdiff/releases/download/v1.43.0/oasdiff_1.43.0_linux_amd64.tar.gz
+          echo 'bbea2c3c731e5f68fca65d459a239cc8cd55b2e9a0b67322c001c0c2d1ffb4c5  /tmp/oasdiff.tar.gz' | sha256sum -c -
+          mkdir -p /tmp/oasdiff
+          tar -xzf /tmp/oasdiff.tar.gz -C /tmp/oasdiff
+          echo 'OASDIFF_BIN=/tmp/oasdiff/oasdiff' >> "$GITHUB_ENV"
+      - run: npm run contract:check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: public-openapi-${{ github.sha }}
+          path: contracts/api/openapi.json
+          if-no-files-found: error

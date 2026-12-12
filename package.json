@@ -30,7 +30,9 @@
     "db:migrate": "drizzle-kit migrate",
     "pg:init": "node scripts/pg-init.mjs",
     "pg:check": "node scripts/pg-check.mjs",
-    "test:dev-setup": "node scripts/pg-init.test.mjs"
+    "test:dev-setup": "node scripts/pg-init.test.mjs",
+    "contract:generate": "npm run build && node scripts/export-openapi.mjs",
+    "contract:check": "npm run build && node scripts/export-openapi.mjs --check && node scripts/check-contract-compatibility.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

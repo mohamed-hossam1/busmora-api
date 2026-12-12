@@ -1,0 +1,286 @@
+{
+  "components": {
+    "schemas": {
+      "ApiErrorDetailsDto": {
+        "properties": {
+          "code": {
+            "description": "Machine-readable error code.",
+            "enum": [
+              "BAD_REQUEST",
+              "UNAUTHORIZED",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "CONFLICT",
+              "PRECONDITION_FAILED",
+              "RATE_LIMITED",
+              "DEPENDENCY_UNAVAILABLE",
+              "VALIDATION_FAILED",
+              "INTERNAL_ERROR"
+            ],
+            "example": "VALIDATION_FAILED",
+            "type": "string"
+          },
+          "correlationId": {
+            "description": "Correlation identifier that matches the X-Request-Id response header.",
+            "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "format": "uuid",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "description": "Additional structured details about the error. The shape depends on the error code.",
+            "example": {
+              "fields": [
+                {
+                  "code": "INVALID_EMAIL",
+                  "path": "email"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          "messageKey": {
+            "description": "Localization key used to resolve the client-facing message.",
+            "example": "errors.validationFailed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "messageKey",
+          "details",
+          "correlationId"
+        ],
+        "type": "object"
+      },
+      "ApiErrorResponseDto": {
+        "properties": {
+          "error": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApiErrorDetailsDto"
+              }
+            ],
+            "description": "Standardized error envelope returned for every failed request."
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "AppResponse": {
+        "properties": {
+          "message": {
+            "description": "Welcome message returned by the API root endpoint.",
+            "example": "Hello World!",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "HealthChecksDto": {
+        "properties": {
+          "postgres": {
+            "$ref": "#/components/schemas/PostgresCheckDto"
+          }
+        },
+        "required": [
+          "postgres"
+        ],
+        "type": "object"
+      },
+      "LiveHealthResponseDto": {
+        "properties": {
+          "role": {
+            "enum": [
+              "api-http"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "live"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "role"
+        ],
+        "type": "object"
+      },
+      "PostgresCheckDto": {
+        "properties": {
+          "ok": {
+            "description": "Whether PostgreSQL answered the readiness probe.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "ReadyHealthResponseDto": {
+        "properties": {
+          "checks": {
+            "$ref": "#/components/schemas/HealthChecksDto"
+          },
+          "role": {
+            "enum": [
+              "api-http"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ready"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "role",
+          "checks"
+        ],
+        "type": "object"
+      },
+      "UnavailableHealthResponseDto": {
+        "properties": {
+          "checks": {
+            "$ref": "#/components/schemas/HealthChecksDto"
+          },
+          "role": {
+            "enum": [
+              "api-http"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "not_ready"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "role",
+          "checks"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "contact": {},
+    "description": "Backend API for the BUSMORA AI Marketing Director platform.",
+    "title": "BUSMORA API",
+    "version": "1"
+  },
+  "openapi": "3.0.0",
+  "paths": {
+    "/health/live": {
+      "get": {
+        "operationId": "HealthController_live",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveHealthResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "HealthController_ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyHealthResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableHealthResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/v1": {
+      "get": {
+        "description": "Returns a direct welcome payload for the API root route.",
+        "operationId": "AppController_getHello_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppResponse"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned to the request.",
+                "schema": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Get the API welcome message",
+        "tags": [
+          "App"
+        ]
+      }
+    }
+  },
+  "servers": [],
+  "tags": []
+}
