@@ -89,6 +89,12 @@ function run(command, args, env = process.env) {
   if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} failed.`);
 }
 
+function runNpmScript(script, env) {
+  const npmCli = process.env.npm_execpath;
+  if (!npmCli) throw new Error('Run pg:init through npm so its CLI path is available.');
+  run(process.execPath, [npmCli, 'run', script], env);
+}
+
 function hasMigrationFiles() {
   if (!existsSync('drizzle')) return false;
   return readdirSync('drizzle', { recursive: true }).some((file) => String(file).endsWith('.sql'));
@@ -114,9 +120,9 @@ export async function main() {
   run(process.execPath, ['scripts/pg-check.mjs']);
 
   if (await hasMigrationFiles()) {
-    run('npm', ['run', 'db:migrate'], { ...process.env, NODE_ENV: 'development' });
+    runNpmScript('db:migrate', { ...process.env, NODE_ENV: 'development' });
   }
-  run('npm', ['run', 'test:integration'], {
+  runNpmScript('test:integration', {
     ...process.env,
     NODE_ENV: 'test',
   });

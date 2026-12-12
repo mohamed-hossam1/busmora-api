@@ -13,6 +13,9 @@ BusMora execution contract.
 
 ## Local setup
 
+For a simultaneous API, AI and web run, follow the
+[T05 local development guide](../busmora-docs/Vault/02%20-%20Tasks/P1/E01/T05-Published%20API%20contract%20with%20typed%20frontend%20access/Local%20Development.md).
+
 Requirements: Node.js 24 or newer, npm, Docker and Docker Compose.
 
 ```bash
@@ -68,6 +71,19 @@ npm run build
 The `CI` workflow runs the same checks on pull requests and pushes to `main`.
 Configure its `Lint, types, tests, build` check as a required branch rule in
 GitHub repository settings.
+
+## Public HTTP contract
+
+`contracts/api/openapi.json` is generated from Nest Swagger metadata. Run
+`npm run contract:generate` after changing a public route or response, then
+review and commit the generated file with the API change. Its API commit SHA
+identifies the version that a web consumer copies and pins. `npm run
+contract:check` verifies the snapshot and uses `oasdiff` v1.43.0 to reject
+published response-field removals; set `OASDIFF_BIN` to the executable path or
+put `oasdiff` on `PATH` locally. CI downloads the pinned Linux release and
+checks its checksum. On a PR, CI compares the candidate with the target
+branch's published snapshot when one exists and uploads the JSON as a review
+artifact.
 
 ## Ownership
 
