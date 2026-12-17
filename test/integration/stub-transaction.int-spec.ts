@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DBOSClient } from '@dbos-inc/dbos-sdk';
+import { DBOS, DBOSClient } from '@dbos-inc/dbos-sdk';
 import { jest } from '@jest/globals';
 import { Pool, type PoolClient } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -9,7 +9,7 @@ import { StubRepository } from '../../src/stub/stub.repository.js';
 import {
   StubRecordService,
   StubService,
-} from '../../src/stub/stub.service.js';
+} from '../../src/stub/services/core/stub.service.js';
 import {
   schema,
   stubRuns,
@@ -33,6 +33,12 @@ const workflowId = (id: string) => `stub-run:${id}`;
 
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: 'drizzle' });
+  DBOS.setConfig({
+    name: 'busmora-api-test',
+    systemDatabaseUrl: resolveTestDatabaseConfig().url,
+  });
+  await DBOS.launch();
+  await DBOS.shutdown();
   client = await createWorkflowClient(pool);
 });
 afterEach(() => jest.restoreAllMocks());
