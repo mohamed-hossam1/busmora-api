@@ -1,0 +1,115 @@
+{
+  "contracts_version": "0.1.0",
+  "workflows": [
+    {
+      "application_name": "api-workflows",
+      "input_schema": "platform.bootstrap_ping/input.json",
+      "name": "platform.bootstrap_ping",
+      "output_schema": "platform.bootstrap_ping/output.json",
+      "queue_name": "platform",
+      "recommended": {
+        "serialization": "portable-json"
+      },
+      "status": "available"
+    },
+    {
+      "application_name": "ai-agent",
+      "input_schema": "ai.ping/input.json",
+      "name": "ai.ping",
+      "output_schema": "ai.ping/output.json",
+      "queue_name": "ai-agent",
+      "recommended": {
+        "serialization": "portable-json"
+      },
+      "status": "available"
+    },
+    {
+      "application_name": "ai-crawl",
+      "input_schema": "crawl.ping/input.json",
+      "name": "crawl.ping",
+      "output_schema": "crawl.ping/output.json",
+      "queue_name": "ai-crawl",
+      "recommended": {
+        "serialization": "portable-json"
+      },
+      "status": "available"
+    },
+    {
+      "application_name": "ai-agent",
+      "input_schema": "ai.run_agent_step/input.json",
+      "name": "ai.run_agent_step",
+      "output_schema": "ai.run_agent_step/output.json",
+      "queue_name": "ai-agent",
+      "recommended": {
+        "serialization": "portable-json"
+      },
+      "status": "planned"
+    },
+    {
+      "application_name": "ai-crawl",
+      "input_schema": "crawl.crawl_sources/input.json",
+      "name": "crawl.crawl_sources",
+      "output_schema": "crawl.crawl_sources/output.json",
+      "queue_name": "ai-crawl",
+      "recommended": {
+        "serialization": "portable-json"
+      },
+      "status": "planned"
+    },
+    {
+      "application_name": "workers-workflows",
+      "input_schema": "workers.bootstrap_ping/input.json",
+      "name": "workers.bootstrap_ping",
+      "output_schema": "workers.bootstrap_ping/output.json",
+      "queue_name": "workflows",
+      "recommended": {
+        "serialization": "portable-json"
+      },
+      "status": "available"
+    },
+    {
+      "application_name": "workers-publish",
+      "input_schema": "publish.bootstrap_ping/input.json",
+      "name": "publish.bootstrap_ping",
+      "output_schema": "publish.bootstrap_ping/output.json",
+      "queue_name": "publish",
+      "recommended": {
+        "serialization": "portable-json"
+      },
+      "status": "available"
+    },
+    {
+      "application_name": "api-workflows",
+      "input_schema": "platform.stub_record/input.json",
+      "name": "platform.stub_record",
+      "output_schema": "platform.stub_record/output.json",
+      "queue_name": "platform",
+      "recommended": {
+        "serialization": "portable-json"
+      },
+      "status": "available"
+    },
+    {
+      "application_name": "ai-agent",
+      "input_schema": "ai.stub_step/input.json",
+      "name": "ai.stub_step",
+      "output_schema": "ai.stub_step/output.json",
+      "queue_name": "ai-agent",
+      "recommended": {
+        "serialization": "portable-json"
+      },
+      "status": "available"
+    },
+    {
+      "application_name": "workers-workflows",
+      "input_schema": "workers.stub_run/input.json",
+      "name": "workers.stub_run",
+      "output_schema": "workers.stub_run/output.json",
+      "queue_name": "workflows",
+      "recommended": {
+        "serialization": "portable-json"
+      },
+      "status": "available"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+name: Stub cross-language recovery
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      ai_ref:
+        description: Matching busmora-ai branch, tag or commit
+        default: main
+        required: true
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: busmora-api
+          persist-credentials: false
+      - name: Resolve matching busmora-ai ref
+        id: ai_ref
+        env:
+          AI_REPO: ${{ vars.BUSMORA_AI_REPO || 'engakhattab/busmora-ai' }}
+          AI_TOKEN: ${{ secrets.BUSMORA_REPO_READ_TOKEN || github.token }}
+          INPUT_REF: ${{ inputs.ai_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          FALLBACK_REF: ${{ vars.BUSMORA_AI_REF || 'main' }}
+        run: |
+          if [ -n "$INPUT_REF" ]; then
+            echo "ref=$INPUT_REF" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          remote_url="https://x-access-token:${AI_TOKEN}@github.com/${AI_REPO}.git"
+          for candidate in "$HEAD_REF" "$BASE_REF" "$FALLBACK_REF"; do
+            if [ -n "$candidate" ] && git ls-remote --exit-code --heads --tags "$remote_url" "$candidate" >/dev/null 2>&1; then
+              echo "Resolved busmora-ai ref: $candidate"
+              echo "ref=$candidate" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "ref=$FALLBACK_REF" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ${{ vars.BUSMORA_AI_REPO || 'engakhattab/busmora-ai' }}
+          ref: ${{ steps.ai_ref.outputs.ref }}
+          path: busmora-ai
+          token: ${{ secrets.BUSMORA_REPO_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: busmora-api/.nvmrc
+          cache: npm
+          cache-dependency-path: busmora-api/package-lock.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: '0.13.8'
+      - run: npm ci --legacy-peer-deps && npm run contracts:check && npm run build
+        working-directory: busmora-api
+      - run: uv sync --locked
+        working-directory: busmora-ai
+      - name: Start dependency stacks
+        run: |
+          docker compose -f busmora-api/docker-compose.test.yml up -d --wait
+          docker compose -f busmora-ai/deploy/docker-compose.dev.yml up -d --wait
+      - name: Verify real process crashes, replay, JWT and latency
+        working-directory: busmora-api
+        env:
+          TEST_DATABASE_URL: postgresql://busmora_test:busmora_test_password@127.0.0.1:5435/busmora_test
+          TEST_REDIS_URL: redis://127.0.0.1:6380/15
+        run: npm run test:stub-live
+      - name: Stop test stacks
+        if: always()
+        run: |
+          docker compose -f busmora-api/docker-compose.test.yml down -v
+          docker compose -f busmora-ai/deploy/docker-compose.dev.yml down -v

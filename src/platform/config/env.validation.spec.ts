@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { CONFIG_KEYS } from './config.keys.js';
@@ -26,7 +27,6 @@ function baseConfig(env: Environment): Record<string, unknown> {
     [CONFIG_KEYS.APP.PORT]: 4000,
     [CONFIG_KEYS.FRONTEND_ORIGIN]:
       env === 'production' ? 'https://busmora.com' : VALID_ORIGIN,
-    [CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL]: VALID_DATABASE_URL,
     ...databaseConfig(env),
   };
 }
@@ -204,26 +204,27 @@ describe('validateEnv', () => {
     });
   });
 
-  describe('DBOS worker configuration', () => {
-    it('requires a PostgreSQL system database URL', () => {
-      const config = baseConfig('production');
-      delete config[CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL];
+  it('uses application configuration without a separate DBOS database URL', () => {
+    expect(validateEnv(baseConfig('development')).DATABASE_URL).toBe(
+      VALID_DATABASE_URL,
+    );
+    expect(validateEnv(baseConfig('test')).TEST_DATABASE_URL).toBe(
+      VALID_TEST_DATABASE_URL,
+    );
+  });
 
-      expect(() => validateEnv(config)).toThrow(
-        /DBOS_SYSTEM_DATABASE_URL: is required/,
-      );
-    });
+  it('defaults test REDIS_URL to the isolated test port 6380 and allows omitting stub URLs in production', () => {
+    const dev = validateEnv(baseConfig('development'));
+    expect(dev.REDIS_URL).toBe('redis://127.0.0.1:6379/0');
+    expect(dev.AI_HTTP_URL).toBe('http://127.0.0.1:8100');
 
-    it('rejects a non-PostgreSQL system database URL', () => {
-      expect(() =>
-        validateEnv({
-          ...baseConfig('development'),
-          [CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL]: 'sqlite:///dbos.sqlite',
-        }),
-      ).toThrow(
-        /DBOS_SYSTEM_DATABASE_URL: must use a PostgreSQL connection string/,
-      );
-    });
+    const test = validateEnv(baseConfig('test'));
+    expect(test.REDIS_URL).toBe('redis://127.0.0.1:6380/15');
+    expect(test.AI_HTTP_URL).toBe('http://127.0.0.1:8100');
+
+    const prod = validateEnv(baseConfig('production'));
+    expect(prod.REDIS_URL).toBeUndefined();
+    expect(prod.AI_HTTP_URL).toBeUndefined();
   });
 
   describe('FRONTEND_ORIGIN validation', () => {
@@ -514,6 +515,25 @@ describe('validateEnv', () => {
       expect(result.OBSERVE_APP_KEY).toBe('test-app-key');
       expect(result.CUSTOM_SETTING).toBe('active');
     });
+
+    it('normalizes single-line SERVICE_JWT_PRIVATE_KEY and ignores blank values', () => {
+      const blank = validateEnv({
+        ...baseConfig('development'),
+        [CONFIG_KEYS.SERVICE_JWT_PRIVATE_KEY]: '   ',
+      });
+      expect(blank.SERVICE_JWT_PRIVATE_KEY).toBeUndefined();
+
+      const pem = generateKeyPairSync('ed25519')
+        .privateKey.export({ type: 'pkcs8', format: 'pem' })
+        .toString()
+        .trim();
+      const singleLine = pem.replaceAll('\n', '\\n');
+      const parsed = validateEnv({
+        ...baseConfig('development'),
+        [CONFIG_KEYS.SERVICE_JWT_PRIVATE_KEY]: singleLine,
+      });
+      expect(parsed.SERVICE_JWT_PRIVATE_KEY).toBe(pem);
+    });
   });
 
   describe('ConfigService integration', () => {
@@ -531,7 +551,6 @@ describe('validateEnv', () => {
       process.env[CONFIG_KEYS.APP.NODE_ENV] = 'development';
       process.env[CONFIG_KEYS.APP.PORT] = '4000';
       process.env[CONFIG_KEYS.FRONTEND_ORIGIN] = VALID_ORIGIN;
-      process.env[CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL] = VALID_DATABASE_URL;
       process.env[CONFIG_KEYS.DATABASE.URL] = VALID_DATABASE_URL;
 
       const moduleRef = await Test.createTestingModule({
@@ -555,10 +574,6 @@ describe('validateEnv', () => {
       const origin = configService.getOrThrow(CONFIG_KEYS.FRONTEND_ORIGIN, {
         infer: true,
       });
-      const dbosSystemDatabaseUrl = configService.getOrThrow(
-        CONFIG_KEYS.DBOS.SYSTEM_DATABASE_URL,
-        { infer: true },
-      );
       const databaseUrl = configService.getOrThrow(CONFIG_KEYS.DATABASE.URL, {
         infer: true,
       });
@@ -567,7 +582,6 @@ describe('validateEnv', () => {
       expect(typeof port).toBe('number');
       expect(nodeEnv).toBe('development');
       expect(origin).toBe(VALID_ORIGIN);
-      expect(dbosSystemDatabaseUrl).toBe(VALID_DATABASE_URL);
       expect(databaseUrl).toBe(VALID_DATABASE_URL);
     });
   });
