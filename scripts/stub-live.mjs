@@ -414,7 +414,7 @@ try {
       import {Pool} from 'pg'; import {drizzle} from 'drizzle-orm/node-postgres';
       import {schema} from './dist/platform/database/database.schema.js';
       import {createWorkflowClient} from './dist/platform/dbos/dbos-client.js';
-      import {enqueueStubRun} from './dist/stub/stub.service.js';
+      import {enqueueStubRun} from './dist/stub/services/core/stub.service.js';
       const pool=new Pool({connectionString:process.env.TEST_DATABASE_URL});
       const sdk=await createWorkflowClient(pool); const pg=await pool.connect();
       await pg.query('BEGIN'); const input=${JSON.stringify(input)};
