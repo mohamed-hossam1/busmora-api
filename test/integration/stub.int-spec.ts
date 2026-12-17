@@ -15,7 +15,7 @@ import {
   parseStreamSequence,
   readStubFrames,
   StubStreamService,
-} from '../../src/stub/stub-stream.service.js';
+} from '../../src/stub/services/stream/stub-stream.service.js';
 import { resolveTestDatabaseConfig } from '../support/test-database.js';
 
 const pool = new Pool({ connectionString: resolveTestDatabaseConfig().url });

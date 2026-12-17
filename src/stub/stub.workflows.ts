@@ -1,6 +1,6 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { validatePayload } from '../platform/contracts/contracts.js';
-import type { StubOutcomeRecorder } from './stub.service.js';
+import type { StubOutcomeRecorder } from './services/core/stub.service.js';
 
 export function shouldRegisterStubWorkflows(nodeEnv: string): boolean {
   return nodeEnv !== 'production';
