@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Input for ``ai.stub_step``.",
+  "properties": {
+    "run_id": {
+      "format": "uuid",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "sleep_seconds": {
+      "default": 5.0,
+      "maximum": 600,
+      "minimum": 0,
+      "title": "Sleep Seconds",
+      "type": "number"
+    },
+    "test_mode": {
+      "default": "succeed",
+      "enum": [
+        "succeed",
+        "sleep_then_succeed",
+        "fail"
+      ],
+      "title": "Test Mode",
+      "type": "string"
+    },
+    "trace_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Trace Id",
+      "type": "string"
+    },
+    "version": {
+      "const": "v1",
+      "default": "v1",
+      "title": "Version",
+      "type": "string"
+    },
+    "workspace_id": {
+      "format": "uuid",
+      "title": "Workspace Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "workspace_id",
+    "trace_id"
+  ],
+  "title": "StubStepInput",
+  "type": "object"
+}

@@ -6,6 +6,7 @@ import { AppService } from './app.service.js';
 import { AppConfigModule } from './platform/config/config.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
 import { HealthController } from './platform/health/health.controller.js';
+import { StubModule } from './stub/stub.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -13,6 +14,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     AppConfigModule,
     DatabaseModule,
+    ...(process.env.NODE_ENV === 'production' ? [] : [StubModule]),
     ObserveModule.forRootAsync({
       useFactory: async () => {
         // Observe reads its existing credentials after ConfigModule loads .env.
