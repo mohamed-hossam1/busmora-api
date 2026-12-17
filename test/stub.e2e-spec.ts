@@ -7,9 +7,9 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { configureHttp } from '../src/platform/http/configure-http.js';
 import { StubController } from '../src/stub/stub.controller.js';
-import { StubPingService } from '../src/stub/stub-ping.service.js';
+import { StubPingService } from '../src/stub/services/ping/stub-ping.service.js';
 import { StubStreamService } from '../src/stub/stub-stream.service.js';
-import { StubService } from '../src/stub/stub.service.js';
+import { StubService } from '../src/stub/services/core/stub.service.js';
 import { shouldRegisterStubWorkflows } from '../src/stub/stub.workflows.js';
 
 describe('stub acceptance (e2e)', () => {

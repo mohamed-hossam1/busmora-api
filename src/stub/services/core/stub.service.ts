@@ -5,21 +5,21 @@ import type { Pool, PoolClient } from 'pg';
 import {
   DATABASE_POOL,
   DRIZZLE_CLIENT,
-} from '../platform/database/database.constants.js';
-import type { Database } from '../platform/database/database.providers.js';
-import { schema } from '../platform/database/database.schema.js';
+} from '../../../platform/database/database.constants.js';
+import type { Database } from '../../../platform/database/database.providers.js';
+import { schema } from '../../../platform/database/database.schema.js';
 import {
   validatePayload,
   workflowContract,
   type StubRecordInput,
   type StubRecordOutput,
   type StubRunInput,
-} from '../platform/contracts/contracts.js';
+} from '../../../platform/contracts/contracts.js';
 import {
   createWorkflowClient,
   enqueuePortableWorkflowInTransaction,
-} from '../platform/dbos/dbos-client.js';
-import { StubRepository } from './stub.repository.js';
+} from '../../../platform/dbos/dbos-client.js';
+import { StubRepository } from '../../stub.repository.js';
 
 export interface StubOutcomeRecorder {
   record(input: unknown): Promise<StubRecordOutput>;

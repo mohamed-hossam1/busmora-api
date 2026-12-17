@@ -42,9 +42,9 @@ import {
   StubStartDto,
   StubStartResponseDto,
 } from './stub.dto.js';
-import { StubPingService } from './stub-ping.service.js';
-import { StubStreamService } from './stub-stream.service.js';
-import { StubService } from './stub.service.js';
+import { StubPingService } from './services/ping/stub-ping.service.js';
+import { StubStreamService } from './services/stream/stub-stream.service.js';
+import { StubService } from './services/core/stub.service.js';
 
 @Injectable()
 export class StubEnvironmentGuard implements CanActivate {

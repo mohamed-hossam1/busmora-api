@@ -5,11 +5,11 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { postInternalAiJson } from '../platform/ai-http/ai-http.client.js';
-import { CONFIG_KEYS } from '../platform/config/config.keys.js';
-import { validateOpenApiSchema } from '../platform/contracts/contracts.js';
-import type { components, paths } from '../platform/contracts/generated/ai-http.js';
-import type { StubPingDto } from './stub.dto.js';
+import { postInternalAiJson } from '../../../platform/ai-http/ai-http.client.js';
+import { CONFIG_KEYS } from '../../../platform/config/config.keys.js';
+import { validateOpenApiSchema } from '../../../platform/contracts/contracts.js';
+import type { components, paths } from '../../../platform/contracts/generated/ai-http.js';
+import type { StubPingDto } from '../../stub.dto.js';
 
 type PingBody =
   paths['/internal/stub/ping']['post']['requestBody']['content']['application/json'];

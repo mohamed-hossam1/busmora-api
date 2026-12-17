@@ -5,7 +5,7 @@ import { validateEnv } from './platform/config/env.validation.js';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { schema } from './platform/database/database.schema.js';
 import { StubRepository } from './stub/stub.repository.js';
-import { StubRecordService } from './stub/stub.service.js';
+import { StubRecordService } from './stub/services/core/stub.service.js';
 import {
   registerStubWorkflows,
   shouldRegisterStubWorkflows,
